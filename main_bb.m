@@ -76,6 +76,12 @@ u_ = nan(1,T_f);
 x_1(1) = x1;
 x_2(1) = x2;
 
+% lower and upper bounds
+lb = -inf(5*N,1);
+ub = inf(5*N,1);
+lb(5:5:end) = u_min;
+ub(5:5:end) = u_max;
+
 % binary variables
 ivar = 4:5:(5*N);
 
@@ -90,7 +96,7 @@ for i = 1:T_f
     [S1,S2] = costfunction(Adyn,Q_c,A_g,Q_d,R_d,R_c,P,x);
     bb = b(A_g,x,m2,M1,M2,h,sigma,M3,xmax,xmin,m1);
     % solver call
-    optsol = miqp(S1,S2,A,bb,[],[],ivar,[],[],x0,options);
+    optsol = miqp(S1,S2,A,bb,[],[],ivar,[],[],x0,options); % could pass also bounds lb, ub
 
     x_11 = Adyn*optsol(1:5)+A_g*x+C_g;
     x_1(i+1) = x_11(1);
