@@ -1,16 +1,15 @@
-clear
+clear all %#ok
 close all
 clc
+
 %% flow map parameters
-T_s=.01;
-g=9.8;
-lambda=.7;
-A_f=[1 T_s
-    0 1];
-B_f=[0
-    0];
-C_f=[-T_s^2*g
-    -T_s*g];
+T_s = 0.01;
+g = 9.8;
+lambda = 0.7;
+A_f = [1, T_s; 0, 1];
+B_f = [0; 0];
+C_f = [-T_s^2*g; -T_s*g];
+
 %% jump map parameters
 A_g = [1, -T_s; 0, -lambda];
 B_g = [0; 1];

@@ -17,7 +17,7 @@ A0=[1 0 0 -M1(1) 0
     zeros(4,5)];
 
 %% for one step before
-H1=h(1,1)*AA(1,:)+h(1,2)*AA(2,:);
+H1 = h(1)*AA(1,:) + h(2)*AA(2,:);
 
 A_10=[zeros(6,5)
     -AA
@@ -30,8 +30,8 @@ A_10=[zeros(6,5)
     -AA];
 
 %% for two steps before
-AA2=A_g*AA;
-H1=h(1,1)*AA2(1,:)+h(1,2)*AA2(2,:);
+AA2 = A_g*AA;
+H1 = h(1)*AA2(1,:) + h(2)*AA2(2,:);
 
 A_20=[zeros(6,5)
     -AA2
@@ -44,8 +44,8 @@ A_20=[zeros(6,5)
     -AA2];
 
 %% for three steps before
-AA3=A_g^2*AA;
-H1=h(1,1)*AA3(1,:)+h(1,2)*AA3(2,:);
+AA3 = A_g^2*AA;
+H1 = h(1)*AA3(1,:) + h(2)*AA3(2,:);
 
 A_30=[zeros(6,5)
     -AA3
@@ -57,8 +57,8 @@ A_30=[zeros(6,5)
     AA3
     -AA3];
 
-ZZ=zeros(18,5);
-output=[A0 ZZ ZZ ZZ
+ZZ = zeros(18,5);
+output = [A0 ZZ ZZ ZZ
     A_10 A0 ZZ ZZ
     A_20 A_10 A0 ZZ
     A_30 A_20 A_10 A0];
