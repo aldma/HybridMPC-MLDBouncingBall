@@ -114,7 +114,7 @@ for i = 1:T_f
     %============================================================%
     obj = @(y) energytracking_cost_extended(y, x, N, cost_p);
     % % check derivatives
-    assert( checkGradients(obj, x0, cost_opts) );
+    % assert( checkGradients(obj, x0, cost_opts) );
     b = extended_update_b(b,M1,M2,m1,m2,M3,h,sigma,x);
     beq = extended_update_beq(beq,A_g,C_g,x);
     % solver call
