@@ -1,105 +1,245 @@
-clear
+clear all %#ok
 close all
 clc
+
 %% flow map parameters
-T_s=.01;
-g=9.8;
-lambda=.7;
- A_f=[1 T_s
-     0 1];
-B_f=[0
-    0];
-C_f=[-T_s^2*g
-    -T_s*g];
+T_s = 0.01;
+gravity = 9.81;
+lambda = 0.7;
+A_f = [1, T_s; 0, 1];
+B_f = [0; 0];
+C_f = [-T_s^2*gravity; -T_s*gravity];
+
 %% jump map parameters
-A_g=[1 -T_s
-   0 -lambda];
- B_g=[0
-    1];
-C_g=[0
-    0];
+A_g = [1, -T_s; 0, -lambda];
+B_g = [0; 1];
+C_g = [0; 0];
+
 %% jump and flow set  parameters
-h=[-1, 0];
-%    0 -1];
-sigma=0;
-%% feasiblity set
-x_1max=10;
-x_1min=-10;
-x_2max=10;
-x_2min=-10;
-u_max=.01;
-u_min=-.01;
-xmax=[x_1max
-    x_2max];
-xmin=[x_1min
-    x_2min];
+h = [-1, 0];
+sigma = 0;
+
+%% feasibility set
+x_1max = 10;
+x_1min = -10;
+x_2max = 10;
+x_2min = -10;
+u_max =  0.01;
+u_min = -0.01;
+xmax=[x_1max; x_2max];
+xmin=[x_1min; x_2min];
+
 %% finding max and min of flow map
 M11=x_1max;
 M12=x_2max;
 m11=x_1min;
 m12=x_2min;
-m1=[m11
-    m12];
-M1=[M11
-    M12];
+m1=[m11; m12];
+M1=[M11; M12];
+
 %% finding max and min of jump map
 M2=u_max;
 m2=u_min;
+
 %% max and min on h(x)
-cc8=[h(1);h(2)]>=0;
-M3=h(1)*(cc8(1)*x_1max+(1-cc8(1))*x_1min)+h(2)*(cc8(2)*x_2max+(1-cc8(2))*x_2min);
-cc9=[h(1);h(2)]<=0;
-m3=h(1)*(cc9(1)*x_1max+(1-cc9(1))*x_1min)+h(2)*(cc9(2)*x_2max+(1-cc9(2))*x_2min);
+cc8 = [h(1);h(2)] >= 0;
+M3  = h(1)*(cc8(1)*x_1max+(1-cc8(1))*x_1min)+h(2)*(cc8(2)*x_2max+(1-cc8(2))*x_2min);
+cc9 = [h(1);h(2)] <= 0;
+m3  = h(1)*(cc9(1)*x_1max+(1-cc9(1))*x_1min)+h(2)*(cc9(2)*x_2max+(1-cc9(2))*x_2min);
+
 %% calculating AA for x(\ell)=AA*[z(\ell-1),u_f(\ell-1),u(\ell-1)]
-AA=AA(A_f,A_g,B_f,B_g,C_f,C_g);
+Adyn = AA(A_f,A_g,B_f,B_g,C_f,C_g);
+
 %% calculating A for F1*X<b
-A=F1(AA,A_g,h,M11,M12,M2,M3,m11,m12,m2,m3,sigma);
+A = F1(Adyn,A_g,h,M1,M2,M3,m1,m2,m3,sigma);
+
 %% cost function parameters
-Q_c=2e-1*eye(2);
-Q_d=2e-1*eye(2);
-P=1e-1*eye(2);
-R_c=1e-2;
-R_d=1e-2;
+Q_c = 2e-1*eye(2);
+Q_d = 2e-1*eye(2);
+P   = 1e-1*eye(2);
+R_c = 1e-2;
+R_d = 1e-2;
+
 %% initial value
-x0=zeros(20,1);
-x1=2;
-x2=0;
-T_f=349; % simulation time
-T_p=1; % control horizon
-x_1=x1;
-x_2=x2;
-u_f=[];
-u_=[];
- for i=1:T_f
-%% b for next steps that x(i) is written as sumation of z_1 and z_2 so we dont need them in b
-x=[x1
-    x2];
+x1_init = 2; % initial height
+x2_init = 0; % initial velocity
+T_f = 349; % simulation time
+T_p = 1; % control horizon
 
- [S1,S2]=costfunction(AA,Q_c,A_g,Q_d,R_d,R_c,P,x);
-%%
-     bb=b(A_g,x,x1,x2,m2,M11,M12,M2,h,sigma,M3,xmax,xmin,m11,m12,u_max,u_min);
-%% binary variabels
+% solver configuration
+options = struct();
+options.verbose = 0;
 
-ivar=[4,9,14,19];
-options = [];
-miqp(S1,S2,A,bb,[],[],ivar,[],[],x0,options);
+%% implicit formulation (original, single shooting)
+N = 4;
+% allocation
+history_x1 = nan(1,T_f+1);
+history_x2 = nan(1,T_f+1);
+history_rho = nan(1,T_f);
+history_u = nan(1,T_f);
+% initialization
+history_x1(1) = x1_init;
+history_x2(1) = x2_init;
+x0 = zeros(5*N,1);
+% binary variables
+ivar = 4:5:(5*N);
 
-x_11=AA*ans(1:5)+A_g*x+C_g;
+for i = 1:T_f
+    % current state
+    x = [history_x1(i); history_x2(i)];
 
-x_12=[x_11]';     
-   x1=x_11(1);
-  x2=x_11(2);    
-  x_1=[x_1; x_12(:,1)];
- x_2=[x_2; x_12(:,2)];
-  u_fi=[ans(4)];
-u_f=[u_f,u_fi] ;
- 
-   u_i=[ans(5)];
-u_=[u_,u_i] ;
+    %============================================================%
+    % original decision vector: implicit state x
+    % optvec = [z1,rho1,u1, z2,rho2,u2, ..., zN,rhoN,uN]
+    %============================================================%
+    [S1,S2] = costfunction(Adyn,Q_c,A_g,Q_d,R_d,R_c,P,x);
+    bb = b(A_g,x,m2,M1,M2,h,sigma,M3,xmax,xmin,m1);
+    % solver call
+    %... miqp: implicit formulation
+    [optsol, fsol, ~, out] = miqp(S1,S2,A,bb,[],[],ivar,[],[],x0,options);
+    res1.i(i) = i;
+    res1.f(i) = fsol;
+    res1.runtime(i) = out.runtime;
 
+    x_11 = Adyn*optsol(1:5) + A_g*x + C_g;
+    history_x1(i+1) = x_11(1);
+    history_x2(i+1) = x_11(2);
+    history_rho(i) = optsol(4);
+    history_u(i) = optsol(5);
+    x0 = optsol;
+end
 
- 
-   x0=ans;
- end
- %% ploting
-plotting(T_p,T_f,u_f,x_1,x_2,u_)
+% plotting
+figure("Name","original")
+plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
+drawnow
+
+%% extended formulation, quadratic solver
+EXT_noptx = 7*N;
+EXT_ivar = 4:7:EXT_noptx;
+EXT_idxx = sort([6:7:EXT_noptx, 7:7:EXT_noptx]);
+EXT_idxa = setdiff(1:EXT_noptx,EXT_idxx);
+[EXT_A, EXT_b] = extended_make_A_b(N,M1,M2,m1,m2,M3,m3,h,sigma);
+[EXT_Aeq, EXT_beq] = extended_make_Aeq_beq(N,Adyn,A_g,C_g);
+[EXT_S1, EXT_S2] = extended_make_cost(Q_c,R_c,Q_d,R_d,P,EXT_noptx,N,EXT_idxa,EXT_idxx);
+EXT_lb = -inf(EXT_noptx,1);
+EXT_ub = inf(EXT_noptx,1);
+EXT_lb(EXT_idxx) = repmat(xmin,N,1);
+EXT_ub(EXT_idxx) = repmat(xmax,N,1);
+% allocation
+EXT_history_x1 = nan(1,T_f+1);
+EXT_history_x2 = nan(1,T_f+1);
+EXT_history_rho = nan(1,T_f);
+EXT_history_u = nan(1,T_f);
+% initialization
+EXT_history_x1(1) = x1_init;
+EXT_history_x2(1) = x2_init;
+EXT_x0 = zeros(EXT_noptx,1);
+
+for i = 1:T_f
+    % current state
+    EXT_x = [EXT_history_x1(i); EXT_history_x2(i)];
+
+    %============================================================%
+    % extended decision vector: explicit state x
+    % EXT_optvec = [z1,rho1,u1,x2, z2,rho2,u2,x3, ..., zN,rhoN,uN,xN+1]
+    %============================================================%
+    EXT_S2 = extended_update_cost(EXT_S2,Q_c,Q_d,EXT_x,EXT_idxa);
+    EXT_b = extended_update_b(EXT_b,M1,M2,m1,m2,M3,h,sigma,EXT_x);
+    EXT_beq = extended_update_beq(EXT_beq,A_g,C_g,EXT_x);
+    % solver call
+    %... miqp: same solver, extended formulation
+    [EXT_optsol, fsol, ~, out] = miqp(EXT_S1,EXT_S2,EXT_A,EXT_b,EXT_Aeq,EXT_beq,...
+       EXT_ivar,EXT_lb,EXT_ub,EXT_x0,options);
+    res2.i(i) = i;
+    res2.f(i) = fsol;
+    res2.runtime(i) = out.runtime;
+
+    EXT_history_x1(i+1) = EXT_optsol(6);
+    EXT_history_x2(i+1) = EXT_optsol(7);
+    EXT_history_rho(i) = EXT_optsol(4);
+    EXT_history_u(i) = EXT_optsol(5);
+    EXT_x0 = EXT_optsol;
+end
+
+% plotting
+figure("Name","extended-quad")
+plotting(T_p,T_f,EXT_history_rho,EXT_history_x1,EXT_history_x2,EXT_history_u)
+drawnow
+
+%% extended formulation, nonlinear solver
+% initialization
+EXT_history_x1(1) = x1_init;
+EXT_history_x2(1) = x2_init;
+EXT_x0 = zeros(EXT_noptx,1);
+
+for i = 1:T_f
+    % current state
+    EXT_x = [EXT_history_x1(i); EXT_history_x2(i)];
+
+    %============================================================%
+    % extended decision vector: explicit state x
+    % EXT_optvec = [z1,rho1,u1,x2, z2,rho2,u2,x3, ..., zN,rhoN,uN,xN+1]
+    %============================================================%
+    % EXT_obj = @(y) extended_quadratic_objective(y, EXT_x, N, Q_c, R_c, Q_d, R_d, P);
+    EXT_S2 = extended_update_cost(EXT_S2,Q_c,Q_d,EXT_x,EXT_idxa);
+    EXT_obj = make_quad_cost(EXT_S1, EXT_S2);
+    EXT_b = extended_update_b(EXT_b,M1,M2,m1,m2,M3,h,sigma,EXT_x);
+    EXT_beq = extended_update_beq(EXT_beq,A_g,C_g,EXT_x);
+    % solver call
+    %... misolver: extended formulation, mixed-integer nonlinear solver
+    [EXT_optsol, fsol, ~, out] = misolver(EXT_obj, EXT_A, EXT_b, EXT_Aeq, EXT_beq, ...
+        EXT_ivar, EXT_lb, EXT_ub, EXT_x0, options);
+    res3.i(i) = i;
+    res3.f(i) = fsol;
+    res3.runtime(i) = out.runtime;
+    res3.optimality(i) = out.dL;
+    res3.iterations(i) = out.iterations;
+    res3.milp_subproblems(i) = out.milp_subproblems;
+    res3.nlp_subproblems(i) = out.nlp_subproblems;
+
+    EXT_history_rho(i) = EXT_optsol(4);
+    EXT_history_u(i) = EXT_optsol(5);
+    EXT_history_x1(i+1) = EXT_optsol(6);
+    EXT_history_x2(i+1) = EXT_optsol(7);
+    EXT_x0 = EXT_optsol;
+end
+
+% plotting
+figure("Name","extended-nl")
+plotting(T_p,T_f,EXT_history_rho,EXT_history_x1,EXT_history_x2,EXT_history_u)
+drawnow
+
+%% compare solver performance
+
+figure
+subplot(3,1,1)
+hold on, grid on
+plot(res1.i, res1.f,'.-',"DisplayName","miqp")
+plot(res2.i, res2.f,'o-',"DisplayName","miqp-ext")
+plot(res3.i, res3.f,'.-',"DisplayName","miso-ext")
+ylabel("objective")
+legend show
+subplot(3,1,2)
+hold on, grid on
+plot(res1.i, res1.runtime,'.-',"DisplayName","miqp")
+plot(res2.i, res2.runtime,'o-',"DisplayName","miqp-ext")
+plot(res3.i, res3.runtime,'.-',"DisplayName","miso-ext")
+set(gca,"YScale","log")
+ylabel("runtime [s]")
+legend show
+subplot(3,1,3)
+hold on, grid on
+plot(res3.i, max(0, res3.optimality),'.-',"DisplayName","miso-ext stationarity")
+plot(res3.i, max(0, res3.f - res1.f),'o-',"DisplayName","miso-ext miqp subopt")
+plot(res3.i, max(0, res3.f - res2.f),'.-',"DisplayName","miso-ext miqp-ext subopt")
+set(gca,"YScale","log")
+legend show
+% subplot(4,1,4)
+% hold on, grid on
+% plot(res3.i, res3.iterations,'.-',"DisplayName","miso-ext iterations")
+% plot(res3.i, res3.milp_subproblems,'o-',"DisplayName","miso-ext MILPs")
+% plot(res3.i, res3.nlp_subproblems,'.-',"DisplayName","miso-ext NLPs")
+% xlabel("time step")
+% legend show
+drawnow

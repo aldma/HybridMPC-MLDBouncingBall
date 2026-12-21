@@ -1,85 +1,62 @@
-function output=b(A_g,x,x1,x2,m2,M11,M12,M2,h,sigma,M3,xmax,xmin,m11,m12,u_max,u_min)
+function output=b(A_g,x,m2,M1,M2,h,sigma,M3,xmax,xmin,m1)
 
-
- b_0=[zeros(6,1)
-    x1
-    x2
+b_0=[zeros(6,1)
+    x
     0
-    -x1
-    -x2
+    -x
     0
-    0+h(1,1)*x1+h(1,2)*x2
-    -h(1,1)*x1-h(1,2)*x2
-    0
-    0
-    0
-    0
-    0
-    0];
-
- b00=[zeros(6,1)
-    -m11
-    -m12
+    dot(h, x)
+    -dot(h, x)
+    zeros(4,1)];
+b00=[zeros(6,1)
+    -m1
     -m2
-    +M11
-    +M12
+    M1
     M2
-    0+sigma
+    sigma
     M3
-    0
-    0
-    0
-    0
-    u_max
-    -u_min];
+    zeros(4,1)];
 b0=b00+b_0;
 
-%% for one step befor
+%% for one step before
 x=A_g*x;
 b_1=[zeros(6,1)
     x
     0
     -x
     0
-    h(1,1)*x(1)+h(1,2)*x(2)
-    -h(1,1)*x(1)-h(1,2)*x(2)
+    dot(h, x)
+    -dot(h, x)
     -x+xmax
-    x-xmin
-    u_max
-    -u_min];
-
+    x-xmin];
 b1=b00+b_1;
-%% for two step befor
+
+%% for two steps before
 x=A_g*x;
 b_2=[zeros(6,1)
     x
     0
     -x
     0
-    h(1,1)*x(1)+h(1,2)*x(2)
-    -h(1,1)*x(1)-h(1,2)*x(2)
+    dot(h, x)
+    -dot(h, x)
     -x+xmax
-    x-xmin
-    u_max
-    -u_min];
-
+    x-xmin];
 b2=b00+b_2;
 
-%% for two step befor
+%% for three steps before
 x=A_g*x;
 b_3=[zeros(6,1)
     x
     0
     -x
     0
-    h(1,1)*x(1)+h(1,2)*x(2)
-    -h(1,1)*x(1)-h(1,2)*x(2)
+    dot(h, x)
+    -dot(h, x)
     -x+xmax
-    x-xmin
-    u_max
-    -u_min];
-
+    x-xmin];
 b3=b00+b_3;
+
 output=[b0
     b1
     b2
