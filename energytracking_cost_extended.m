@@ -63,32 +63,33 @@ for i = 1:N
     % Jump cost derivatives
     gradLD_xi = 2*qD*eplus*dWplus_dxi;
     gradLD_u = 2*qD*eplus*dWplus_du + 2*rD*u;
-    % Lifted objective
-    % Exact binary identity:
-    %    rho*LC(x) + (1-rho)*LD(x,u) = LD(x,u) + LC(z) - LD(z,u)
-    % when z=rho*x and u is selected only at jumps.
-    % The jump-control term must be lifted consistently.
-    % Here we use w=rho*u, so jump control is u-w.
-    ujump = u - y(idx+3);
-    xplus_z = [z(1)-Ts*z(2); -lambda*z(2)+ujump];
+    % Lifted objective, using z = rho*x and w = rho*u (rho binary):
+    %    rho*LC(x) + (1-rho)*LD(x,u)
+    %  = LD(x,u) - LD(z,w) + LC(z) - (1-rho)*(LC(0,0) - LD(0,0))
+    w = y(idx+3);
+    rho = y(idx+4);
+    LC0 = qC*Wstar^2;
+    LD0 = qD*Wstar^2;
+    xplus_z = [z(1)-Ts*z(2); -lambda*z(2)+w];
     Wplus_z = gamma*xplus_z(1) + 0.5*xplus_z(2)^2;
     eplus_z = Wplus_z-Wstar;
-    LDz = qD*eplus_z^2 + rD*ujump^2;
+    LDz = qD*eplus_z^2 + rD*w^2;
     % Derivatives with respect to z
     dWplus_z_dz = [gamma; -gamma*Ts-lambda*xplus_z(2)];
     gradLDz_z = 2*qD*eplus_z*dWplus_z_dz;
-    % Derivative with respect to jump control ujump
-    gradLDz_u = 2*qD*eplus_z*xplus_z(2) + 2*rD*ujump;
+    % Derivative with respect to w
+    gradLDz_w = 2*qD*eplus_z*xplus_z(2) + 2*rD*w;
     % Stage cost
-    stageCost = LD + LCz - LDz;
+    stageCost = LD - LDz + LCz - (1-rho)*(LC0 - LD0);
     J = J + stageCost;
     % Gradient with respect to z
     gradJ(idx+(1:2)) = gradJ(idx+(1:2)) + gradLCz - gradLDz_z;
     % Gradient with respect to w
-    gradJ(idx+3) = gradJ(idx+3) + gradLDz_u;
-    % Gradient with respect to rho = 0
+    gradJ(idx+3) = gradJ(idx+3) - gradLDz_w;
+    % Gradient with respect to rho
+    gradJ(idx+4) = gradJ(idx+4) + LC0 - LD0;
     % Gradient with respect to u
-    gradJ(idx+5) = gradJ(idx+5) + gradLD_u - gradLDz_u;
+    gradJ(idx+5) = gradJ(idx+5) + gradLD_u;
     % Gradient with respect to actual state xi
     if i > 1
         gradJ(state_idx) = gradJ(state_idx) + gradLD_xi;
