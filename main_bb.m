@@ -121,11 +121,11 @@ EXT_idxx = sort([6:7:EXT_noptx, 7:7:EXT_noptx]);
 EXT_idxa = setdiff(1:EXT_noptx,EXT_idxx);
 [EXT_A, EXT_b] = extended_make_A_b(N,M1,M2,m1,m2,M3,m3,h,sigma);
 [EXT_Aeq, EXT_beq] = extended_make_Aeq_beq(N,Adyn,A_g,C_g);
-[EXT_S1, EXT_S2] = extended_make_cost(Q_c,R_c,Q_d,R_d,P,EXT_noptx,N,EXT_idxa,EXT_idxx);
+[EXT_S1, EXT_S2] = extended_make_cost(Q_c,R_c,Q_d,R_d,P,EXT_noptx,EXT_idxa,Adyn,A_g);
 EXT_lb = -inf(EXT_noptx,1);
 EXT_ub = inf(EXT_noptx,1);
-EXT_lb(EXT_idxx) = repmat(xmin,N,1);
-EXT_ub(EXT_idxx) = repmat(xmax,N,1);
+EXT_lb(EXT_idxx(1:end-2)) = repmat(xmin,N-1,1);
+EXT_ub(EXT_idxx(1:end-2)) = repmat(xmax,N-1,1);
 % allocation
 EXT_history_x1 = nan(1,T_f+1);
 EXT_history_x2 = nan(1,T_f+1);
@@ -144,7 +144,7 @@ for i = 1:T_f
     % extended decision vector: explicit state x
     % EXT_optvec = [z1,rho1,u1,x2, z2,rho2,u2,x3, ..., zN,rhoN,uN,xN+1]
     %============================================================%
-    EXT_S2 = extended_update_cost(EXT_S2,Q_c,Q_d,EXT_x,EXT_idxa);
+    EXT_S2 = extended_update_cost(EXT_S2,Q_c,R_c,Q_d,R_d,P,EXT_x,EXT_idxa,Adyn,A_g);
     EXT_b = extended_update_b(EXT_b,M1,M2,m1,m2,M3,h,sigma,EXT_x);
     EXT_beq = extended_update_beq(EXT_beq,A_g,C_g,EXT_x);
     % solver call
@@ -181,8 +181,7 @@ for i = 1:T_f
     % extended decision vector: explicit state x
     % EXT_optvec = [z1,rho1,u1,x2, z2,rho2,u2,x3, ..., zN,rhoN,uN,xN+1]
     %============================================================%
-    % EXT_obj = @(y) extended_quadratic_objective(y, EXT_x, N, Q_c, R_c, Q_d, R_d, P);
-    EXT_S2 = extended_update_cost(EXT_S2,Q_c,Q_d,EXT_x,EXT_idxa);
+    EXT_S2 = extended_update_cost(EXT_S2,Q_c,R_c,Q_d,R_d,P,EXT_x,EXT_idxa,Adyn,A_g);
     EXT_obj = make_quad_cost(EXT_S1, EXT_S2);
     EXT_b = extended_update_b(EXT_b,M1,M2,m1,m2,M3,h,sigma,EXT_x);
     EXT_beq = extended_update_beq(EXT_beq,A_g,C_g,EXT_x);

@@ -1,5 +1,4 @@
-function S2 = extended_update_cost(S2,Q_c,Q_d,xnow,idxa)
-% add z1' (Qc-Qd) x
-idx = idxa(1:2);
-S2(idx) = (Q_c-Q_d)*xnow;
+function S2 = extended_update_cost(S2,Q_c,R_c,Q_d,R_d,P,xnow,idxa,Adyn,A_g)
+[~,S2orig] = costfunction(Adyn,Q_c,A_g,Q_d,R_d,R_c,P,xnow);
+S2(idxa) = S2orig;
 end
