@@ -63,7 +63,7 @@ R_d = 1e-2;
 %% initial value
 x1_init = 2; % initial height
 x2_init = 0; % initial velocity
-T_f = 349; % simulation time
+T_f = 299; % simulation time
 T_p = 1; % control horizon
 
 % solver configuration
@@ -114,6 +114,47 @@ figure("Name","original")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
+%% implicit formulation, nonlinear solver
+% initialization
+history_x1(1) = x1_init;
+history_x2(1) = x2_init;
+x0 = zeros(5*N,1);
+
+for i = 1:T_f
+    % current state
+    x = [history_x1(i); history_x2(i)];
+
+    %============================================================%
+    % original decision vector: implicit state x
+    % optvec = [z1,rho1,u1, z2,rho2,u2, ..., zN,rhoN,uN]
+    %============================================================%
+    [S1,S2] = costfunction(Adyn,Q_c,A_g,Q_d,R_d,R_c,P,x);
+    bb = b(A_g,x,m2,M1,M2,h,sigma,M3,xmax,xmin,m1);
+    obj = make_quad_cost(S1, S2);
+    % solver call
+    %... misolver: extended formulation, mixed-integer nonlinear solver
+    [optsol, fsol, ~, out] = misolver(obj, A, bb, [], [], ivar, [], [], x0, options);
+    res2.i(i) = i;
+    res2.f(i) = fsol;
+    res2.runtime(i) = out.runtime;
+    res2.optimality(i) = out.dL;
+    res2.iterations(i) = out.iterations;
+    res2.milp_subproblems(i) = out.milp_subproblems;
+    res2.nlp_subproblems(i) = out.nlp_subproblems;
+
+    x_11 = Adyn*optsol(1:5) + A_g*x + C_g;
+    history_x1(i+1) = x_11(1);
+    history_x2(i+1) = x_11(2);
+    history_rho(i) = optsol(4);
+    history_u(i) = optsol(5);
+    x0 = optsol;
+end
+
+% plotting
+figure("Name","original-nl")
+plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
+drawnow
+
 %% extended formulation, quadratic solver
 EXT_noptx = 7*N;
 EXT_ivar = 4:7:EXT_noptx;
@@ -151,9 +192,9 @@ for i = 1:T_f
     %... miqp: same solver, extended formulation
     [EXT_optsol, fsol, ~, out] = miqp(EXT_S1,EXT_S2,EXT_A,EXT_b,EXT_Aeq,EXT_beq,...
        EXT_ivar,EXT_lb,EXT_ub,EXT_x0,options);
-    res2.i(i) = i;
-    res2.f(i) = fsol;
-    res2.runtime(i) = out.runtime;
+    res3.i(i) = i;
+    res3.f(i) = fsol;
+    res3.runtime(i) = out.runtime;
 
     EXT_history_x1(i+1) = EXT_optsol(6);
     EXT_history_x2(i+1) = EXT_optsol(7);
@@ -189,13 +230,13 @@ for i = 1:T_f
     %... misolver: extended formulation, mixed-integer nonlinear solver
     [EXT_optsol, fsol, ~, out] = misolver(EXT_obj, EXT_A, EXT_b, EXT_Aeq, EXT_beq, ...
         EXT_ivar, EXT_lb, EXT_ub, EXT_x0, options);
-    res3.i(i) = i;
-    res3.f(i) = fsol;
-    res3.runtime(i) = out.runtime;
-    res3.optimality(i) = out.dL;
-    res3.iterations(i) = out.iterations;
-    res3.milp_subproblems(i) = out.milp_subproblems;
-    res3.nlp_subproblems(i) = out.nlp_subproblems;
+    res4.i(i) = i;
+    res4.f(i) = fsol;
+    res4.runtime(i) = out.runtime;
+    res4.optimality(i) = out.dL;
+    res4.iterations(i) = out.iterations;
+    res4.milp_subproblems(i) = out.milp_subproblems;
+    res4.nlp_subproblems(i) = out.nlp_subproblems;
 
     EXT_history_rho(i) = EXT_optsol(4);
     EXT_history_u(i) = EXT_optsol(5);
@@ -212,33 +253,28 @@ drawnow
 %% compare solver performance
 
 figure
-subplot(3,1,1)
+subplot(2,1,1)
 hold on, grid on
 plot(res1.i, res1.f,'.-',"DisplayName","miqp")
-plot(res2.i, res2.f,'o-',"DisplayName","miqp-ext")
-plot(res3.i, res3.f,'.-',"DisplayName","miso-ext")
+plot(res2.i, res2.f,'x-',"DisplayName","miso")
+plot(res3.i, res3.f,'o-',"DisplayName","miqp-ext")
+plot(res4.i, res4.f,'.-',"DisplayName","miso-ext")
 ylabel("objective")
 legend show
-subplot(3,1,2)
+subplot(2,1,2)
 hold on, grid on
 plot(res1.i, res1.runtime,'.-',"DisplayName","miqp")
-plot(res2.i, res2.runtime,'o-',"DisplayName","miqp-ext")
-plot(res3.i, res3.runtime,'.-',"DisplayName","miso-ext")
+plot(res2.i, res2.runtime,'x-',"DisplayName","miso")
+plot(res3.i, res3.runtime,'o-',"DisplayName","miqp-ext")
+plot(res4.i, res4.runtime,'.-',"DisplayName","miso-ext")
 set(gca,"YScale","log")
 ylabel("runtime [s]")
+xlabel("time step")
 legend show
-subplot(3,1,3)
-hold on, grid on
-plot(res3.i, max(0, res3.optimality),'.-',"DisplayName","miso-ext stationarity")
-plot(res3.i, max(0, res3.f - res1.f),'o-',"DisplayName","miso-ext miqp subopt")
-plot(res3.i, max(0, res3.f - res2.f),'.-',"DisplayName","miso-ext miqp-ext subopt")
-set(gca,"YScale","log")
-legend show
-% subplot(4,1,4)
-% hold on, grid on
-% plot(res3.i, res3.iterations,'.-',"DisplayName","miso-ext iterations")
-% plot(res3.i, res3.milp_subproblems,'o-',"DisplayName","miso-ext MILPs")
-% plot(res3.i, res3.nlp_subproblems,'.-',"DisplayName","miso-ext NLPs")
-% xlabel("time step")
-% legend show
 drawnow
+
+% statistics
+fprintf("median slowdown miso/miqp     with original: %f\n", median(res2.runtime ./ res1.runtime))
+fprintf("                              with extended: %f\n", median(res4.runtime ./ res3.runtime))
+fprintf("median slowdown extended/original with miqp: %f\n", median(res3.runtime ./ res1.runtime))
+fprintf("                                  with miso: %f\n", median(res4.runtime ./ res2.runtime))
