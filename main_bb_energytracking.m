@@ -54,17 +54,10 @@ m3  = h(1)*(cc9(1)*x_1max+(1-cc9(1))*x_1min)+h(2)*(cc9(2)*x_2max+(1-cc9(2))*x_2m
 %% calculating AA for x(\ell)=AA*[z(\ell-1),u_f(\ell-1),u(\ell-1)]
 Adyn = AA(A_f,A_g,B_f,B_g,C_f,C_g);
 
-%% cost function parameters
-Q_c = 2e-1*eye(2);
-Q_d = 2e-1*eye(2);
-P   = 1e-1*eye(2);
-R_c = 1e-2;
-R_d = 1e-2;
-
 %% initial value
 x1_init = 2; % initial height
 x2_init = 0; % initial velocity
-T_f = 349; % simulation time 349
+T_f = 499; % simulation time
 T_p = 1; % control horizon
 
 % solver configuration
@@ -102,7 +95,7 @@ cost_p.qC = 1;
 cost_p.qD = 0;
 cost_p.rD = 0;
 cost_p.pT = 0;
-cost_opts = optimoptions("fminunc","FiniteDifferenceType","central");
+% cost_opts = optimoptions("fminunc","FiniteDifferenceType","central");
 
 for i = 1:T_f
     % current state
@@ -119,8 +112,15 @@ for i = 1:T_f
     beq = extended_update_beq(beq,A_g,C_g,x);
     % solver call
     %... misolver: MISO-based solver with wrapper for nonlinear cost
-    optsol = misolver(obj, A, b, Aeq, beq, ...
+    [optsol, fsol, ~, out] = misolver(obj, A, b, Aeq, beq, ...
         ivar, lb, ub, x0, options);
+    res.i(i) = i;
+    res.f(i) = fsol;
+    res.runtime(i) = out.runtime;
+    res.optimality(i) = out.dL;
+    res.iterations(i) = out.iterations;
+    res.milp_subproblems(i) = out.milp_subproblems;
+    res.nlp_subproblems(i) = out.nlp_subproblems;
 
     history_rho(i) = optsol(4);
     history_u(i) = optsol(5);
@@ -129,14 +129,34 @@ for i = 1:T_f
     x0 = optsol;
 end
 
+history_t = 0:(T_p*T_f);
+history_W = gravity * history_x1 + 0.5 * history_x2.^2;
+
 %% plotting
 figure("Name","extended")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
-t=0:(T_p*T_f);
+% energy tracking
 figure
-energytracking_plot_totalenergy(t, history_x1, history_x2, gravity)
-hold on;
-yline(Wstar, '--r', 'Target energy');
-legend('W(x(t))', 'Target energy');
+plot(history_t, history_W, 'LineWidth', 1.8)
+hold on, grid on
+xlabel('Time (s)')
+ylabel('Total energy W(x)')
+title('Bouncing-ball total energy versus time')
+yline(Wstar, '--r', 'Target energy')
+
+% solver performance
+figure
+subplot(2,1,1)
+hold on, grid on
+plot(res.i, res.f,'.-')
+set(gca,"YScale","log")
+ylabel("objective")
+subplot(2,1,2)
+hold on, grid on
+plot(res.i, res.runtime,'.-')
+set(gca,"YScale","log")
+ylabel("runtime [s]")
+xlabel("time step")
+drawnow
