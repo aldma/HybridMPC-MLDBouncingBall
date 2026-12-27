@@ -175,7 +175,7 @@ EXT_history_u = nan(1,T_f);
 % initialization
 EXT_history_x1(1) = x1_init;
 EXT_history_x2(1) = x2_init;
-EXT_x0 = zeros(EXT_noptx,1);
+EXT_x0 = extended_initialize_guess(N, [x1_init; x2_init], Adyn, A_g, C_g);
 
 for i = 1:T_f
     % current state
@@ -212,7 +212,7 @@ drawnow
 % initialization
 EXT_history_x1(1) = x1_init;
 EXT_history_x2(1) = x2_init;
-EXT_x0 = zeros(EXT_noptx,1);
+EXT_x0 = extended_initialize_guess(N, [x1_init; x2_init], Adyn, A_g, C_g);
 
 for i = 1:T_f
     % current state
