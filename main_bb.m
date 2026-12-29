@@ -42,10 +42,8 @@ M2=u_max;
 m2=u_min;
 
 %% max and min on h(x)
-cc8 = [h(1);h(2)] >= 0;
-M3  = h(1)*(cc8(1)*x_1max+(1-cc8(1))*x_1min)+h(2)*(cc8(2)*x_2max+(1-cc8(2))*x_2min);
-cc9 = [h(1);h(2)] <= 0;
-m3  = h(1)*(cc9(1)*x_1max+(1-cc9(1))*x_1min)+h(2)*(cc9(2)*x_2max+(1-cc9(2))*x_2min);
+M3 = sum(max(h(:).*xmin, h(:).*xmax));
+m3 = sum(min(h(:).*xmin, h(:).*xmax));
 
 %% calculating AA for x(\ell)=AA*[z(\ell-1),u_f(\ell-1),u(\ell-1)]
 Adyn = AA(A_f,A_g,B_f,B_g,C_f,C_g);
@@ -70,13 +68,14 @@ T_p = 1; % control horizon
 options = struct();
 options.verbose = 0;
 
-%% implicit formulation (original, single shooting)
 N = 4;
 % allocation
 history_x1 = nan(1,T_f+1);
 history_x2 = nan(1,T_f+1);
 history_rho = nan(1,T_f);
 history_u = nan(1,T_f);
+
+%% original formulation (single shooting)
 % initialization
 history_x1(1) = x1_init;
 history_x2(1) = x2_init;
@@ -114,10 +113,8 @@ figure("Name","original")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
-%% implicit formulation, nonlinear solver
+%% original formulation, nonlinear solver
 % initialization
-history_x1(1) = x1_init;
-history_x2(1) = x2_init;
 x0 = zeros(5*N,1);
 
 for i = 1:T_f
@@ -167,19 +164,12 @@ EXT_lb = -inf(EXT_noptx,1);
 EXT_ub = inf(EXT_noptx,1);
 EXT_lb(EXT_idxx(1:end-2)) = repmat(xmin,N-1,1);
 EXT_ub(EXT_idxx(1:end-2)) = repmat(xmax,N-1,1);
-% allocation
-EXT_history_x1 = nan(1,T_f+1);
-EXT_history_x2 = nan(1,T_f+1);
-EXT_history_rho = nan(1,T_f);
-EXT_history_u = nan(1,T_f);
 % initialization
-EXT_history_x1(1) = x1_init;
-EXT_history_x2(1) = x2_init;
 EXT_x0 = extended_initialize_guess(N, [x1_init; x2_init], Adyn, A_g, C_g);
 
 for i = 1:T_f
     % current state
-    EXT_x = [EXT_history_x1(i); EXT_history_x2(i)];
+    EXT_x = [history_x1(i); history_x2(i)];
 
     %============================================================%
     % extended decision vector: explicit state x
@@ -196,27 +186,25 @@ for i = 1:T_f
     res3.f(i) = fsol;
     res3.runtime(i) = out.runtime;
 
-    EXT_history_x1(i+1) = EXT_optsol(6);
-    EXT_history_x2(i+1) = EXT_optsol(7);
-    EXT_history_rho(i) = EXT_optsol(4);
-    EXT_history_u(i) = EXT_optsol(5);
+    history_x1(i+1) = EXT_optsol(6);
+    history_x2(i+1) = EXT_optsol(7);
+    history_rho(i) = EXT_optsol(4);
+    history_u(i) = EXT_optsol(5);
     EXT_x0 = EXT_optsol;
 end
 
 % plotting
 figure("Name","extended-quad")
-plotting(T_p,T_f,EXT_history_rho,EXT_history_x1,EXT_history_x2,EXT_history_u)
+plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
 %% extended formulation, nonlinear solver
 % initialization
-EXT_history_x1(1) = x1_init;
-EXT_history_x2(1) = x2_init;
 EXT_x0 = extended_initialize_guess(N, [x1_init; x2_init], Adyn, A_g, C_g);
 
 for i = 1:T_f
     % current state
-    EXT_x = [EXT_history_x1(i); EXT_history_x2(i)];
+    EXT_x = [history_x1(i); history_x2(i)];
 
     %============================================================%
     % extended decision vector: explicit state x
@@ -238,21 +226,21 @@ for i = 1:T_f
     res4.milp_subproblems(i) = out.milp_subproblems;
     res4.nlp_subproblems(i) = out.nlp_subproblems;
 
-    EXT_history_rho(i) = EXT_optsol(4);
-    EXT_history_u(i) = EXT_optsol(5);
-    EXT_history_x1(i+1) = EXT_optsol(6);
-    EXT_history_x2(i+1) = EXT_optsol(7);
+    history_rho(i) = EXT_optsol(4);
+    history_u(i) = EXT_optsol(5);
+    history_x1(i+1) = EXT_optsol(6);
+    history_x2(i+1) = EXT_optsol(7);
     EXT_x0 = EXT_optsol;
 end
 
 % plotting
 figure("Name","extended-nl")
-plotting(T_p,T_f,EXT_history_rho,EXT_history_x1,EXT_history_x2,EXT_history_u)
+plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
 %% compare solver performance
 
-figure
+figure("Name","solver-performance")
 subplot(2,1,1)
 hold on, grid on
 plot(res1.i, res1.f,'.-',"DisplayName","miqp")
@@ -260,6 +248,7 @@ plot(res2.i, res2.f,'x-',"DisplayName","miso")
 plot(res3.i, res3.f,'o-',"DisplayName","miqp-ext")
 plot(res4.i, res4.f,'.-',"DisplayName","miso-ext")
 ylabel("objective")
+set(gca,"YScale","log")
 legend show
 subplot(2,1,2)
 hold on, grid on
@@ -274,7 +263,28 @@ legend show
 drawnow
 
 % statistics
-fprintf("median slowdown miso/miqp     with original: %f\n", median(res2.runtime ./ res1.runtime))
-fprintf("                              with extended: %f\n", median(res4.runtime ./ res3.runtime))
-fprintf("median slowdown extended/original with miqp: %f\n", median(res3.runtime ./ res1.runtime))
-fprintf("                                  with miso: %f\n", median(res4.runtime ./ res2.runtime))
+fprintf("wall-clock runtime [s]:\n")
+fprintf("MIQP original median / 95%%: %g \t/ %g\n", median(res1.runtime), prctile(res1.runtime,95));
+fprintf("MISO original median / 95%%: %g \t/ %g\n", median(res2.runtime), prctile(res2.runtime,95));
+fprintf("MIQP extended median / 95%%: %g \t/ %g\n", median(res3.runtime), prctile(res3.runtime,95));
+fprintf("MISO extended median / 95%%: %g \t/ %g\n", median(res4.runtime), prctile(res4.runtime,95));
+
+r21 = res2.runtime ./ res1.runtime;
+r43 = res4.runtime ./ res3.runtime;
+r31 = res3.runtime ./ res1.runtime;
+r42 = res4.runtime ./ res2.runtime;
+fprintf("median slowdown miso/miqp     with original: %f\n", median(r21))
+fprintf("                              with extended: %f\n", median(r43))
+fprintf("median slowdown extended/original with miqp: %f\n", median(r31))
+fprintf("                                  with miso: %f\n", median(r42))
+
+figure("Name","runtime-ratio")
+hold on, box on, grid on
+cdfplot(r21)
+cdfplot(r43)
+cdfplot(r31)
+cdfplot(r42)
+set(gca,"XScale","log")
+legend("miso-orig/miqp-orig","miso-exte/miqp-exte",...
+    "miqp-exte/miqp-orig","miso-exte/miso-orig")
+drawnow

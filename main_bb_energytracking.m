@@ -46,10 +46,8 @@ M2=u_max;
 m2=u_min;
 
 %% max and min on h(x)
-cc8 = [h(1);h(2)]>=0;
-M3  = h(1)*(cc8(1)*x_1max+(1-cc8(1))*x_1min)+h(2)*(cc8(2)*x_2max+(1-cc8(2))*x_2min);
-cc9 = [h(1);h(2)]<=0;
-m3  = h(1)*(cc9(1)*x_1max+(1-cc9(1))*x_1min)+h(2)*(cc9(2)*x_2max+(1-cc9(2))*x_2min);
+M3 = sum(max(h(:).*xmin, h(:).*xmax));
+m3 = sum(min(h(:).*xmin, h(:).*xmax));
 
 %% calculating AA for x(\ell)=AA*[z(\ell-1),u_f(\ell-1),u(\ell-1)]
 Adyn = AA(A_f,A_g,B_f,B_g,C_f,C_g);
@@ -69,7 +67,6 @@ N = 4;
 noptx = 7*N;
 ivar = 4:7:noptx;
 idxx = sort([6:7:noptx, 7:7:noptx]);
-idxa = setdiff(1:noptx,idxx);
 [A, b] = extended_make_A_b(N,M1,M2,m1,m2,M3,m3,h,sigma);
 [Aeq, beq] = extended_make_Aeq_beq(N,Adyn,A_g,C_g);
 lb = -inf(noptx,1);
@@ -137,23 +134,21 @@ figure("Name","extended")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
-% energy tracking
+% energy tracking and solver performance
 figure
-plot(history_t, history_W, 'LineWidth', 1.8)
+subplot(3,1,1)
+plot(res.i, history_W(2:end),'.-')
 hold on, grid on
-xlabel('Time (s)')
-ylabel('Total energy W(x)')
-title('Bouncing-ball total energy versus time')
-yline(Wstar, '--r', 'Target energy')
+yline(Wstar, '--r', 'target')
+ylabel('total energy W(x)')
 
-% solver performance
-figure
-subplot(2,1,1)
+subplot(3,1,2)
 hold on, grid on
 plot(res.i, res.f,'.-')
 set(gca,"YScale","log")
 ylabel("objective")
-subplot(2,1,2)
+
+subplot(3,1,3)
 hold on, grid on
 plot(res.i, res.runtime,'.-')
 set(gca,"YScale","log")
