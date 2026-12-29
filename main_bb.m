@@ -2,6 +2,11 @@ clear all %#ok
 close all
 clc
 
+data_folder = fullfile(pwd, "paper-data");
+if ~isfolder(data_folder)
+    mkdir(data_folder);
+end
+
 %% flow map parameters
 T_s = 0.01;
 gravity = 9.81;
@@ -108,6 +113,9 @@ for i = 1:T_f
     x0 = optsol;
 end
 
+write_trajectory_csv(data_folder, "miqp-original", ...
+    T_s, history_rho, history_x1, history_x2, history_u);
+
 % plotting
 figure("Name","original")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
@@ -146,6 +154,9 @@ for i = 1:T_f
     history_u(i) = optsol(5);
     x0 = optsol;
 end
+
+write_trajectory_csv(data_folder, "miso-original", ...
+    T_s, history_rho, history_x1, history_x2, history_u);
 
 % plotting
 figure("Name","original-nl")
@@ -193,6 +204,9 @@ for i = 1:T_f
     EXT_x0 = EXT_optsol;
 end
 
+write_trajectory_csv(data_folder, "miqp-extended", ...
+    T_s, history_rho, history_x1, history_x2, history_u);
+
 % plotting
 figure("Name","extended-quad")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
@@ -233,12 +247,17 @@ for i = 1:T_f
     EXT_x0 = EXT_optsol;
 end
 
+write_trajectory_csv(data_folder, "miso-extended", ...
+    T_s, history_rho, history_x1, history_x2, history_u);
+
 % plotting
 figure("Name","extended-nl")
 plotting(T_p,T_f,history_rho,history_x1,history_x2,history_u)
 drawnow
 
 %% compare solver performance
+write_solver_performance_csv(data_folder, T_s, res1, res2, res3, res4);
+write_ratio_cdf_csv(data_folder, res1, res2, res3, res4);
 
 figure("Name","solver-performance")
 subplot(2,1,1)
@@ -288,3 +307,74 @@ set(gca,"XScale","log")
 legend("miso-orig/miqp-orig","miso-exte/miqp-exte",...
     "miqp-exte/miqp-orig","miso-exte/miso-orig")
 drawnow
+
+%% helpers
+function write_solver_performance_csv(outDir, T_s, res1, res2, res3, res4)
+
+step = res1.i(:);
+time_s = step * T_s;
+
+performance = table( ...
+    step, time_s, ...
+    res1.f(:), res2.f(:), res3.f(:), res4.f(:), ...
+    res1.runtime(:), res2.runtime(:), ...
+    res3.runtime(:), res4.runtime(:), ...
+    'VariableNames', { ...
+    'step', ...
+    'time_s', ...
+    'obj_miqp_orig', ...
+    'obj_miso_orig', ...
+    'obj_miqp_ext', ...
+    'obj_miso_ext', ...
+    'rt_miqp_orig', ...
+    'rt_miso_orig', ...
+    'rt_miqp_ext', ...
+    'rt_miso_ext'});
+
+writetable(performance, ...
+    fullfile(outDir, "solver-performance.csv"));
+
+end
+
+function write_ratio_cdf_csv(outDir, res1, res2, res3, res4)
+
+r21 = res2.runtime(:) ./ res1.runtime(:);
+r43 = res4.runtime(:) ./ res3.runtime(:);
+r31 = res3.runtime(:) ./ res1.runtime(:);
+r42 = res4.runtime(:) ./ res2.runtime(:);
+
+% Sort the observations
+r21 = sort(r21);
+r43 = sort(r43);
+r31 = sort(r31);
+r42 = sort(r42);
+
+n = numel(r21);
+
+assert(all([numel(r43), numel(r31), numel(r42)] == n), ...
+    "Runtime ratio sample sizes do not match.");
+
+assert(all(isfinite([r21; r43; r31; r42])) && ...
+    all([r21; r43; r31; r42] > 0), ...
+    "CDF data must be finite and positive for a log axis.");
+
+% Empirical CDF, including the initial zero-probability point.
+F = (0:n)' / n;
+
+cdfData = table( ...
+    F, ...
+    [r21(1); r21], ...
+    [r43(1); r43], ...
+    [r31(1); r31], ...
+    [r42(1); r42], ...
+    'VariableNames', { ...
+    'F', ...
+    'miso_over_miqp_orig', ...
+    'miso_over_miqp_ext', ...
+    'miqp_ext_over_miqp_orig', ...
+    'miso_ext_over_miso_orig'});
+
+writetable(cdfData, ...
+    fullfile(outDir, "runtime-ratios-cdf.csv"));
+
+end
